@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.entities.department import Department
 from core.entities.exactRole import ExactRole
 from core.entities.faculty import Faculty
+from core.entities.pendingUser import PendingUser
 from core.entities.role import Role
 from core.entities.roleLink import RoleLink
 from core.entities.subject import Subject
@@ -111,3 +112,10 @@ async def make_subject(db, name, code, *, faculty_id, department_id, year_id, **
 
 async def register_subject(db, user_id, subject_id):
     return await _add(db, UserSubjectLink(user_id=user_id, subject_id=subject_id))
+
+
+async def make_pending_user(db, label, **extra):
+    """A user awaiting approval: inactive and with a PendingUser record."""
+    user = await make_user(db, label, None, status=False, **extra)
+    await _add(db, PendingUser(user_id=user.id))
+    return user

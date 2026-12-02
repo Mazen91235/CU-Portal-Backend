@@ -38,12 +38,17 @@ async def test_student_sees_enrolled_course(student_client, seed):
     assert [c["id"] for c in res.json()["data"]] == [seed.subject_ids[0]]
 
 
-def available_query(seed):
+def available_query(seed, department_id=None):
     import json
 
     return {
         "query": json.dumps(
-            {"data": {"department_id": seed.department_id, "year_id": seed.year_ids[0]}}
+            {
+                "data": {
+                    "department_id": department_id or seed.department_id,
+                    "year_id": seed.year_ids[0],
+                }
+            }
         )
     }
 
@@ -61,16 +66,44 @@ async def test_student_sees_available_course_not_yet_enrolled(student_client, se
     assert seed.subject_ids[1] in ids and seed.subject_ids[0] not in ids
 
 
+async def test_available_courses_outside_own_or_general_department_is_empty(
+    student_client, seed, db
+):
+    """Intended: a student may only list courses of their own (or the General) department.
+    Asking for another department id quietly yields an empty list rather than a 403."""
+    from tests.api import factories
+
+    await factories.make_department(
+        db, seed.faculty_id, "General Studies", study_type="Mainstream", code="GEN"
+    )
+    other = await factories.make_department(db, seed.faculty_id, "Mathematics", code="MTH")
+    await factories.make_subject(
+        db,
+        "Calculus",
+        "MTH101",
+        faculty_id=seed.faculty_id,
+        department_id=other.id,
+        year_id=seed.year_ids[0],
+    )
+    res = await student_client.get(
+        "/user/courses/available",
+        params=available_query(seed, department_id=other.id),
+    )
+    assert res.status_code == 200 and res.json()["data"] == []
+
+
 @pytest.mark.xfail(
     strict=True,
     reason=(
         "KNOWN BUG (get_user_available_subjects, subjectProcedures.sql): `IF NOT FOUND` is "
-        "evaluated after the 'General' department lookup, so FOUND reflects THAT query. "
-        "In any faculty without a 'General' department the function returns [] for every "
-        "student, even when unregistered courses exist."
+        "evaluated after the 'General' department lookup, so FOUND reflects THAT query. In a "
+        "faculty without a 'General' department the function returns [] even when a student "
+        "asks for their OWN department's unregistered courses."
     ),
 )
-async def test_available_courses_do_not_depend_on_a_general_department(student_client, seed):
+async def test_students_own_department_courses_do_not_depend_on_a_general_department(
+    student_client, seed
+):
     res = await student_client.get("/user/courses/available", params=available_query(seed))
     assert res.status_code == 200
     assert seed.subject_ids[1] in [c["id"] for c in res.json()["data"]]
