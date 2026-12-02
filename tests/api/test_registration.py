@@ -167,6 +167,41 @@ async def test_google_token_is_single_use(anon_client, db, user_role):
     assert second.status_code == 400
 
 
+# ---------- a validation error must not burn the one-time Google token ----------
+# NOTE: UserService.create expires the Google token before it validates the input, but the controller
+# rolls the transaction back on every failure, which undoes that. These tests pin the behaviour users
+# rely on (a typo must not force a new Google authorisation) so a refactor of either layer cannot
+# silently break it.
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"phone": "123"}, {"email": "sara@gmail.com"}],
+    ids=["invalid-phone", "missing-approval-image"],
+)
+async def test_a_rejected_registration_does_not_consume_the_google_token(anon_client, db, user_role, bad):
+    token = await make_google_token(db)
+    rejected = await anon_client.post("/auth/register", json=body(token, **bad))
+    assert rejected.status_code == 400
+
+    retry = await anon_client.post("/auth/register", json=body(token))  # corrected data, same token
+    assert retry.status_code == 201, retry.text
+
+
+async def test_a_duplicate_email_does_not_consume_the_google_token(anon_client, db, user_role):
+    _, first = await register(anon_client, db)
+    await anon_client.post("/auth/verify-email", json={"token": code_from(first)})
+
+    token = await make_google_token(db)
+    duplicate = await anon_client.post("/auth/register", json=body(token, phone="01099999999"))
+    assert duplicate.status_code == 400
+
+    retry = await anon_client.post(
+        "/auth/register", json=body(token, email="other@stud.cu.edu.eg", phone="01099999999")
+    )
+    assert retry.status_code == 201, retry.text
+
+
 # ---------- validation ----------
 @pytest.mark.parametrize("phone", ["123", "abcdefghijk", "+3012345678901", ""])
 async def test_invalid_phone_is_rejected(anon_client, db, user_role, phone):
