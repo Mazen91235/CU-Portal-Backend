@@ -36,6 +36,21 @@ def test_is_allowed_domain(domain, expected):
     assert Validator.is_allowed_domain(domain) is expected
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "KNOWN BUG (security): is_allowed_domain uses a plain str.endswith, so any domain that merely "
+        "ENDS with 'cu.edu.eg' (e.g. 'evilcu.edu.eg', 'notcu.edu.eg') is treated as a university "
+        "domain and skips the manual-approval step. It must match the domain or a '.'-separated "
+        "subdomain of it."
+    ),
+)
+@pytest.mark.parametrize("domain", ["evilcu.edu.eg", "notstud.cu.edu.eg", "xcu.edu.eg"])
+def test_lookalike_domains_are_not_university_domains(domain):
+    assert Validator.is_allowed_domain(domain) is False
+
+
 def test_allowed_file_type_prefix_match():
     assert Validator.is_allowed_file_type("image/png")
     assert Validator.is_allowed_file_type("pdf")
