@@ -21,8 +21,8 @@ and no tests**. The agreed plan:
 
 | Item | State |
 |---|---|
-| Tests | **1,213 passed + 42 expected failures** (strict `xfail` = known bugs), last full run ~12 min |
-| Coverage | **65 %** combined (unit + API); CI gate set to **60 %** in `.github/workflows/ci.yml` |
+| Tests | **1,651 passed + 42 expected failures** (strict `xfail` = known bugs), last full run ~12 min |
+| Coverage | **77 %** combined (unit + API); CI gate set to **70 %** in `.github/workflows/ci.yml` |
 | Lint | `ruff check src tests` passes (minimal ruleset in `ruff.toml`) |
 | CI workflow | `.github/workflows/ci.yml` written, **not yet run on GitHub** |
 | Deploy gate | `deploy.yml` now triggers via `workflow_run` of "CI" and only if it succeeded on `master` |
@@ -100,7 +100,7 @@ registered) and `CS102` (nobody). The seeded **`user` role does NOT exist** — 
 * Uses `asyncio` session-scoped loop (`pytest.ini`); never call `asyncio.run()` in tests (it breaks later ones);
   ContextVars can't be `reset(token)` across async tests — set them back to `None`.
 
-**Unit test files**: `utils/` (validator, jwt/fernet, time/strings/json, caching w/ fakeredis, response+CORS+
+**Unit test files** (also in `services/`: release, role, notification, task, exam, announcement, subject, event, event-organizer, user admin/devices/permissions, helper delivery [push/email/worker/Drive writes], material ZIP download + unique names): `utils/` (validator, jwt/fernet, time/strings/json, caching w/ fakeredis, response+CORS+
 parser, auth cache, mapper+generator, db/cookie/firebase); `middlewares/` (auth all branches, validation,
 rate limit); `services/` (year, faculty, message, note, week, helper pure fns, helper query builders,
 helper access gates, helper Drive/HTTP, helper attachments, failure-propagation harness, pagination-flag
@@ -160,23 +160,17 @@ users, calendar/completions, notifications/auth/CORS, registration, auth_tokens,
 
 ## 10. Remaining work (priority order)
 
-Weakest areas by coverage (all still partly covered through API tests):
-1. **`userService`** (~3.8k lines): `update_academic_data` edge cases, `get_statistics`, `update_many`
-   suspend/unsuspend branches, device register/unregister, `change_google_account` error paths.
-2. **`materialService`** (~4k lines): copy, `fetch_materials_from_drive`, `download_many`, move edge cases,
-   week-item linking, update/overwrite rules. (Drive must stay faked — see §5.)
-3. **`helperService`**: `_send_notification` (push + email fallback), `_send_push_notifications`,
-   `_send_notification_to_background_worker`, `send_email` (Brevo/SMTP), Drive writes (`upload`, `copy`,
-   `set_file_public`, `delete`, `remove_files_from_drive`), `delete_attachment`/`update_attachment`.
-4. **`eventService`, `roleService`, `releaseService`, `notificationService`, `taskService`,
-   `announcementService`, `subjectService`, `eventOrganizerService`**: add per-branch unit tests like
-   `test_year_service.py` (the failure-propagation harness already proves error handling is sound).
-5. **Controllers** (`userController` ~27 %, `materialController`, `subjectController`) and
+Weakest areas by coverage now (all still partly covered through API tests):
+1. **`materialService`** (33 %): `create`/`update`/overwrite rules, `move_many`, `copy_many`, `fetch_materials_from_drive`,
+   `_recursive_*` helpers (download ZIP + unique naming are done). Drive must stay faked — see §5.
+2. **`userService`** registration/login/Google flows (`create`, `verify_email`, `authenticate_with_google`,
+   `change_google_account`, `resend_token`, `refresh_token`) — unit tests only cover admin/device/permission methods.
+3. **`attachmentService`** (12 %), **`calendarService`** (28 %), `logService`, `userCompletionService`.
+4. **Controllers** (`userController` ~51 %, `materialController` 41 %, `attachment/fileController` ~25 %) and
    **`BaseRepository`** error/rollback branches.
-6. Cache job: a small API subset with `TESTING=false` + real Redis (CustomRoute response caching,
-   invalidation, request-limit middleware) as an extra CI job.
-7. After pushing: verify the GitHub run end-to-end, enable branch protection, keep raising `--fail-under`
-   (currently 60, actual 65), consider widening `ruff.toml`, optionally add Codecov/PR comment.
+5. Cache job: a small API subset with `TESTING=false` + real Redis (response caching, invalidation, request limit) as an extra CI job.
+6. After pushing: verify the GitHub run end-to-end, enable branch protection, keep raising `--fail-under`
+   (now 70, actual 77), consider widening `ruff.toml`, optionally add Codecov/PR comment.
 
 ## 11. Useful facts
 
