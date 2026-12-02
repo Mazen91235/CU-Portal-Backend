@@ -12,8 +12,10 @@ from core.entities.exactRole import ExactRole
 from core.entities.faculty import Faculty
 from core.entities.role import Role
 from core.entities.roleLink import RoleLink
+from core.entities.subject import Subject
 from core.entities.token import Token
 from core.entities.user import User
+from core.entities.userSubjectLink import UserSubjectLink
 from core.entities.year import Year
 from core.utils.timezoneHandler import TimezoneHandler
 
@@ -35,8 +37,8 @@ async def make_faculty(db, name="Faculty"):
     return await _add(db, Faculty(name=name))
 
 
-async def make_department(db, faculty_id, name="Department"):
-    return await _add(db, Department(name=name, faculty_id=faculty_id))
+async def make_department(db, faculty_id, name="Department", **extra):
+    return await _add(db, Department(name=name, faculty_id=faculty_id, **extra))
 
 
 async def make_year(db, value):
@@ -91,3 +93,21 @@ async def make_refresh_token(db, user_id, *, valid=True, days=30):
         ),
     )
     return token
+
+
+async def make_subject(db, name, code, *, faculty_id, department_id, year_id, **extra):
+    return await _add(
+        db,
+        Subject(
+            name=name,
+            code=code,
+            faculty_id=faculty_id,
+            department_id=department_id,
+            year_id=year_id,
+            **extra,
+        ),
+    )
+
+
+async def register_subject(db, user_id, subject_id):
+    return await _add(db, UserSubjectLink(user_id=user_id, subject_id=subject_id))

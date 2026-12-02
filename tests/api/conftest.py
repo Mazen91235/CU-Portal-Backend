@@ -22,6 +22,7 @@ class Seed:
     faculty_id: int
     department_id: int
     year_ids: list[int]
+    subject_ids: list[int]  # [registered by everyone, registered by nobody]
     users: dict[str, int]  # label -> user id
     tokens: dict[str, str]  # label -> refresh token (cookie value)
 
@@ -72,6 +73,16 @@ async def seed(db: AsyncSession) -> Seed:
     limited = await factories.make_user(db, "limited", limited_role.id, **placement)
 
     users = {"admin": admin.id, "student": student.id, "limited": limited.id}
+
+    placement_ids = dict(
+        faculty_id=faculty.id, department_id=department.id, year_id=years[0].id
+    )
+    subjects = [
+        await factories.make_subject(db, "Algorithms", "CS101", **placement_ids),
+        await factories.make_subject(db, "Databases", "CS102", **placement_ids),
+    ]
+    for user_id in users.values():  # everyone is registered in the first subject only
+        await factories.register_subject(db, user_id, subjects[0].id)
     tokens = {
         label: await factories.make_refresh_token(db, user_id)
         for label, user_id in users.items()
@@ -80,6 +91,7 @@ async def seed(db: AsyncSession) -> Seed:
         faculty_id=faculty.id,
         department_id=department.id,
         year_ids=[y.id for y in years],
+        subject_ids=[s.id for s in subjects],
         users=users,
         tokens=tokens,
     )
@@ -140,6 +152,7 @@ async def client_with(app, db, seed):
             department_id=seed.department_id,
             year_id=seed.year_ids[0],
         )
+        await factories.register_subject(db, user.id, seed.subject_ids[0])
         token = await factories.make_refresh_token(db, user.id)
         client = _client(app, token)
         clients.append(client)

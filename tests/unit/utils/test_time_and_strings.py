@@ -56,14 +56,27 @@ def test_add_helpers_default_to_now():
     assert TZ.add_minutes(1) > before
 
 
-def test_abs_diff_floors_before_abs_so_order_matters_for_days():
-    # Documents current behaviour: floor(seconds / 86400) happens BEFORE abs(),
-    # so a "later - earlier" diff truncates down, "earlier - later" rounds up.
+def test_abs_diff_later_minus_earlier():
     a = datetime(2025, 1, 1, tzinfo=timezone.utc)
     b = a + timedelta(days=2, hours=5)
     assert TZ.get_abs_diff_in_days(b, a) == 2
-    assert TZ.get_abs_diff_in_days(a, b) == 3
     assert TZ.get_abs_diff_in_hours(b, a) == 53
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "KNOWN BUG: get_abs_diff_in_days/hours floor BEFORE abs(), so the result depends "
+        "on argument order (2d5h gives 2 one way and 3 the other). An 'absolute "
+        "difference' must be symmetric; use abs() on the seconds first."
+    ),
+)
+@pytest.mark.parametrize("func", [TZ.get_abs_diff_in_days, TZ.get_abs_diff_in_hours])
+def test_abs_diff_is_symmetric(func):
+    a = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    b = a + timedelta(days=2, hours=5, minutes=30)
+    assert func(a, b) == func(b, a)
 
 
 def test_abs_diff_defaults_to_now():

@@ -96,6 +96,29 @@ def test_missing_origin_falls_back_to_referer_and_is_checked():
     assert res.status_code == 403
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "KNOWN BUG (security): attach_cors_headers waves through any origin whose text "
+        "contains 'google' (`\"google\" not in real_origin`), so https://evil-google.com "
+        "or https://google.attacker.net bypass the allow-list."
+    ),
+)
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://evil-google.com",
+        "https://google.attacker.net",
+        "https://attacker.net/?google",
+        "https://notgoogle.example",
+    ],
+)
+def test_lookalike_google_origins_are_rejected(origin):
+    res = ResponseHandler.attach_cors_headers(cors_request(origin), JSONResponse({}), ALLOWED)
+    assert res.status_code == 403
+
+
 def test_no_origin_or_referer_is_allowed_with_wildcard():
     res = ResponseHandler.attach_cors_headers(cors_request(), JSONResponse({}), ALLOWED)
     assert res.status_code == 200

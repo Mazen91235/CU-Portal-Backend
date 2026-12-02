@@ -103,12 +103,19 @@ async def test_same_name_for_other_study_type_is_rejected_by_unique_index(admin_
     assert res.status_code == 400
 
 
-async def test_create_with_unknown_faculty_is_403(admin_client, seed):
-    # Access verification fails first, so a missing faculty surfaces as 403 (not 404).
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "KNOWN BUG: the access check runs first and DepartmentService hard-codes 403, so "
+        "a non-existent faculty_id is reported as 'forbidden' instead of 404. See "
+        "tests/unit/services/test_access_check_status_codes.py for the full list."
+    ),
+)
+async def test_create_with_unknown_faculty_is_404(admin_client, seed):
     res = await admin_client.post(
         "/admin/departments/", json=payload(seed, faculty_id=9999)
     )
-    assert res.status_code == 403
+    assert res.status_code == 404
 
 
 @pytest.mark.parametrize(
