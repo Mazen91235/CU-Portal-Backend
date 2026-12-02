@@ -123,3 +123,28 @@ async def admin_client(app, seed):
 async def limited_client(app, seed):
     async with _client(app, seed.tokens["limited"]) as c:
         yield c
+
+
+@pytest_asyncio.fixture
+async def client_with(app, db, seed):
+    """Factory: an authenticated client whose role has exactly the given permissions."""
+    clients = []
+
+    async def _make(*permissions: str, label: str = "custom"):
+        role = await factories.make_role(db, f"{label} role", list(permissions))
+        user = await factories.make_user(
+            db,
+            label,
+            role.id,
+            faculty_id=seed.faculty_id,
+            department_id=seed.department_id,
+            year_id=seed.year_ids[0],
+        )
+        token = await factories.make_refresh_token(db, user.id)
+        client = _client(app, token)
+        clients.append(client)
+        return client
+
+    yield _make
+    for client in clients:
+        await client.aclose()
