@@ -6,6 +6,7 @@ from email.message import EmailMessage
 from html import escape
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterable
 from typing import Coroutine, TypeVar, Any, cast
 from sqlalchemy import and_, func, or_, desc, asc, case
@@ -1906,7 +1907,7 @@ class HelperService(IHelperService[U]):
         if "/folders/" in url:
             parts = url.split("/folders/")
             if len(parts) > 1:
-                folder_id_part = parts[1].split("/")[0]
+                folder_id_part = re.split(r"[/?#]", parts[1], maxsplit=1)[0]
                 return folder_id_part
         elif "id=" in url:
             parts = url.split("id=")
@@ -1935,8 +1936,8 @@ class HelperService(IHelperService[U]):
             "audio",
             "text",
             "archive",
+            "folder",  # before "gdrive", which matches every Google MIME type
             "gdrive",
-            "folder",
         ]
         for file_type in file_types:
             if self.verify_file_type(mime_type, file_type):

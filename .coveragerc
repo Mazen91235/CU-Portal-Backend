@@ -1,0 +1,18 @@
+[run]
+source = src
+branch = True
+omit =
+    src/infrastructure/alembic/*
+    */__pycache__/*
+    */dependency_injector/*
+    *.pyx
+
+[report]
+omit =
+    */dependency_injector/*
+    *.pyx
+show_missing = False
+skip_empty = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:

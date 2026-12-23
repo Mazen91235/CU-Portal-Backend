@@ -268,15 +268,15 @@ class ExamService(IExamService):
                     action="Create",
                     entity="Exam",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user {logged_in_user.id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="ExamService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to create exam for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             data.task_type = "exam"
             create_exam_response = await self.task_repository.create(data)
@@ -470,15 +470,15 @@ class ExamService(IExamService):
                     action="Update",
                     entity="Exam",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user {logged_in_user.id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="ExamService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to update exam for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             logged_in_user_permissions_response = (
                 await self.helper_service.get_logged_in_user_permissions()
@@ -679,15 +679,15 @@ class ExamService(IExamService):
                     action="Delete",
                     entity="Exam",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user {logged_in_user.id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="ExamService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to delete exam for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             logged_in_user_permissions_response = (
                 await self.helper_service.get_logged_in_user_permissions()

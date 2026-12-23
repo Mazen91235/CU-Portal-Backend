@@ -27,6 +27,16 @@ class Generator(Generic[T]):
         return None
 
     @staticmethod
+    def _unwrap_optional(annotation: Any) -> Any:
+        """Return X for `X | None`; any other annotation is returned unchanged."""
+        args = get_args(annotation)
+        if type(None) in args:
+            inner = [arg for arg in args if arg is not type(None)]
+            if len(inner) == 1:
+                return inner[0]
+        return annotation
+
+    @staticmethod
     def _is_pydantic(cls: Type) -> bool:
         """Check if the class is a Pydantic model."""
         return isinstance(cls, type) and issubclass(cls, BaseModel)
@@ -63,6 +73,7 @@ class Generator(Generic[T]):
                 field_def = fields[key]
                 annotation = field_def.annotation
                 inner_type = Generator._unwrap_list_type(annotation)
+                model_type = Generator._unwrap_optional(annotation)
 
                 # Nested List of Pydantic Models
                 if inner_type and isinstance(value, list):
@@ -80,11 +91,10 @@ class Generator(Generic[T]):
 
                 # Single Nested Pydantic Model
                 elif (
-                    isinstance(annotation, type)
-                    and Generator._is_pydantic(annotation)
+                    Generator._is_pydantic(model_type)
                     and isinstance(value, dict)
                 ):
-                    init_kwargs[key] = Generator.generate(annotation, value)
+                    init_kwargs[key] = Generator.generate(model_type, value)
 
                 else:
                     init_kwargs[key] = value
@@ -111,11 +121,14 @@ class Generator(Generic[T]):
                     target_cls = rel_property.mapper.class_
 
                     if rel_property.uselist and isinstance(value, list):
-                        init_kwargs[key] = [
+                        items = [
                             Generator.generate(target_cls, item)
                             for item in value
                             if isinstance(item, dict)
                         ]
+                        init_kwargs[key] = (
+                            set(items) if rel_property.collection_class is set else items
+                        )
                     elif isinstance(value, dict):
                         init_kwargs[key] = Generator.generate(target_cls, value)
 

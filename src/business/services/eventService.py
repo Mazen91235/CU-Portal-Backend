@@ -134,7 +134,9 @@ class EventService(IEventService):
                     data=None,
                     message=result.message,
                 )
-            return BaseResponseDto(success=True, data=result.data)
+            return BaseResponseDto(
+                success=True, data=result.data, next_page=result.next_page
+            )
         except Exception as ex:
             await self.logger.log(
                 action="Find",
@@ -166,15 +168,15 @@ class EventService(IEventService):
                     action="Create",
                     entity="Event",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="EventService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to create event for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             event_organizer_response = await self.event_organizer_repository.find_one(
                 EventOrganizer.id == data.event_organizer_id
@@ -577,15 +579,15 @@ class EventService(IEventService):
                     action="Update",
                     entity="Event",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="EventService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to update event for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             verify_restricted_access_response = (
                 await self.helper_service.verify_restricted_access(
@@ -599,15 +601,15 @@ class EventService(IEventService):
                     action="Update",
                     entity="Event",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="EventService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to update event for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             event_organizer_response = await self.event_organizer_repository.find_one(
                 EventOrganizer.id == data.event_organizer_id
@@ -1119,15 +1121,15 @@ class EventService(IEventService):
                     action="Delete",
                     entity="Event",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="EventService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to delete event for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             logged_in_user_response = await self.helper_service.get_logged_in_user()
             if not logged_in_user_response.success:

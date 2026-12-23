@@ -135,7 +135,9 @@ class EventOrganizerService(IEventOrganizerService):
                 )
 
             event_organizers = result.data
-            return BaseResponseDto(success=True, data=event_organizers)
+            return BaseResponseDto(
+                success=True, data=event_organizers, next_page=result.next_page
+            )
 
         except Exception as ex:
             await self.logger.log(

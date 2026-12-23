@@ -117,6 +117,7 @@ class WeekController(IWeekController):
                 success=True,
                 code=200,
                 data=weeks_mapped,
+                next_page=response.next_page,
             )
         except Exception as e:
             await self.logger.log(

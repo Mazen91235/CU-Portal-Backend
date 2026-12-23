@@ -30,12 +30,13 @@ BEGIN
     JOIN years y ON y.id = u.year_id
     WHERE u.id = p_user_id;
 
-    SELECT id INTO general_department_id FROM departments WHERE name ILIKE '%General%' AND faculty_id = v_faculty_id AND study_type = v_study_type;
-
     -- If user does not exist or has missing metadata, return empty array
     IF NOT FOUND OR v_user_year IS NULL THEN
         RETURN '[]'::JSON;
     END IF;
+
+    -- Optional: stays NULL when the faculty has no 'General' department
+    SELECT id INTO general_department_id FROM departments WHERE name ILIKE '%General%' AND faculty_id = v_faculty_id AND study_type = v_study_type;
 
     IF general_department_id IS NULL THEN
         department_ids := ARRAY[v_department_id];

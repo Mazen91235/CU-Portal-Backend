@@ -33,6 +33,15 @@ class DepartmentService(IDepartmentService):
     async def rollback_transaction(self):
         await self.department_repository.rollback_transaction()
 
+    @staticmethod
+    def _overlaps_study_type(study_type):
+        """Departments of this study type, plus those stored without a specific one."""
+        return or_(
+            func.lower(Department.study_type) == study_type.lower(),
+            Department.study_type.is_(None),
+            Department.study_type == Department.StudyType.BOTH,
+        )
+
     # CRUD Functions
     async def find_one(
         self,
@@ -160,15 +169,15 @@ class DepartmentService(IDepartmentService):
                     action="Create",
                     entity="Department",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user on faculty {data.faculty_id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="DepartmentService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to create department for this faculty.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             faculty_response = await self.faculty_repository.find_one(
                 Faculty.id == data.faculty_id
@@ -204,10 +213,7 @@ class DepartmentService(IDepartmentService):
                     await self.department_repository.find_one(
                         and_(
                             (Department.faculty_id == data.faculty_id),
-                            (
-                                func.lower(Department.study_type)
-                                == data.study_type.lower()
-                            ),
+                            self._overlaps_study_type(data.study_type),
                             or_(
                                 (func.lower(Department.name) == data.name.lower()),
                                 (func.lower(Department.code) == data.code.lower()),
@@ -281,6 +287,13 @@ class DepartmentService(IDepartmentService):
                         message="Failed to create department",
                     )
             else:
+                credit_department = Department(
+                    name=data.name,
+                    code=data.code,
+                    faculty_id=data.faculty_id,
+                    details=dict(data.details or {}),
+                    study_type=Department.StudyType.CREDIT,
+                )
                 data.study_type = Department.StudyType.MAINSTREAM
                 create_mainstream_response = await self.department_repository.create(
                     data
@@ -308,8 +321,9 @@ class DepartmentService(IDepartmentService):
                         code=500,
                         message="Failed to create mainstream department",
                     )
-                data.study_type = Department.StudyType.CREDIT
-                create_credit_response = await self.department_repository.create(data)
+                create_credit_response = await self.department_repository.create(
+                    credit_department
+                )
                 if not create_credit_response.success:
                     return BaseResponseDto(
                         success=False,
@@ -400,15 +414,15 @@ class DepartmentService(IDepartmentService):
                     action="Update",
                     entity="Department",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user on faculty {data.faculty_id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="DepartmentService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to update department for this faculty.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             faculty_response = await self.faculty_repository.find_one(
                 Faculty.id == data.faculty_id
@@ -441,11 +455,9 @@ class DepartmentService(IDepartmentService):
                 existing_department_response = (
                     await self.department_repository.find_one(
                         and_(
+                            (Department.id != data.id),
                             (Department.faculty_id == data.faculty_id),
-                            (
-                                func.lower(Department.study_type)
-                                == data.study_type.lower()
-                            ),
+                            self._overlaps_study_type(data.study_type),
                             or_(
                                 (func.lower(Department.name) == data.name.lower()),
                                 (func.lower(Department.code) == data.code.lower()),
@@ -457,6 +469,7 @@ class DepartmentService(IDepartmentService):
                 existing_department_response = (
                     await self.department_repository.find_one(
                         and_(
+                            (Department.id != data.id),
                             (Department.faculty_id == data.faculty_id),
                             or_(
                                 (func.lower(Department.name) == data.name.lower()),

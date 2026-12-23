@@ -1,0 +1,169 @@
+# CI & Test Suite — Handoff Summary
+
+> Read this first in a new session. It explains the goal, what exists, how it works, what is
+> finished, what is left, and the working rules the owner asked for. Branch: `development`.
+> The CI workflow runs on GitHub for every push and pull request to `development` and `master`.
+
+## 1. Goal and plan
+
+The backend (FastAPI + SQLAlchemy async + PostgreSQL, layers: routes → controllers → services →
+`BaseRepository`, DI via `dependency_injector`) had CD (`.github/workflows/deploy.yml`) but **no CI
+and no tests**. The agreed plan:
+
+1. **Unit tests** that cover each meaningful *branch/outcome* of the logic (not one test per function),
+   with every dependency mocked.
+2. **API tests** that run the real app against a **real, disposable PostgreSQL** built by the Alembic
+   migrations + stored functions, reset and re-seeded with dummy data before every test.
+3. **CI pipeline** (lint → unit → api → combined coverage gate) and **gate the deploy** on it.
+4. Raise the coverage gate as tests are added; flag real app bugs as tests (see §6) instead of fixing them.
+
+## 2. Status snapshot
+
+| Item | State |
+|---|---|
+| Tests | **1,704 passed, 0 expected failures**; run API files in parallel, one database per group |
+| Coverage | **77 %** combined (unit + API); CI gate set to **70 %** in `.github/workflows/ci.yml` |
+| Lint | `ruff check src tests` passes (minimal ruleset in `ruff.toml`) |
+| CI workflow | `.github/workflows/ci.yml` runs on GitHub (first green run: `1bfb021`) |
+| Deploy gate | `deploy.yml` now triggers via `workflow_run` of "CI" and only if it succeeded for a **push** to `master` (fork pull requests cannot deploy) |
+| Branch protection | A ruleset requires a pull request and one approval on `master`/`development` (admins can bypass); **CI checks are not required by it yet** |
+| Git | Work happens on `development` and reaches `master` by pull request |
+
+## 3. Safety rules (important)
+
+* **The `.env` contains `DIRECT_URL` for the REAL Supabase database.** `src/infrastructure/alembic/env.py`
+  prefers `DIRECT_URL` over `DATABASE_URL` and calls `load_dotenv()`. Early in the session
+  `alembic upgrade head` was run by mistake and hit the real DB (it was silent, so we cannot tell if
+  anything was applied). **The owner was asked to verify** with `SELECT version_num FROM alembic_version;`
+  against the newest file in `src/infrastructure/alembic/versions` — **confirm this was done.**
+* Guards now exist: `scripts/ci_db_setup.sh` forces `DIRECT_URL=$DATABASE_URL` and refuses non-local hosts;
+  `tests/conftest.py` raises if `DATABASE_URL`'s host is not `localhost`/`127.0.0.1`/`postgres`.
+  The API tests `TRUNCATE` every table, so never weaken these guards.
+* Tests must never reach Google, Firebase, Brevo, Drive or the background worker (see §5 for how).
+
+## 4. How to run locally (Windows, venv at `.venv`)
+
+```powershell
+# one-off: a throwaway Postgres (adjust paths; the one used in-session lived in the scratchpad dir)
+& "C:\Program Files\PostgreSQL\17\bin\initdb.exe" -D .\pgdata -U postgres -A trust -E UTF8
+& "C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe" -D .\pgdata -o "-p 55432" -l pg.log start
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 55432 -U postgres -c "create database cu_portal_test;"
+
+$env:DATABASE_URL = "postgresql+asyncpg://postgres@127.0.0.1:55432/cu_portal_test"
+# schema (migrations + stored functions) — bash script, run from Git Bash with .venv + psql on PATH:
+#   bash scripts/ci_db_setup.sh
+.venv\Scripts\python.exe -m pytest tests/unit                 # fast, no DB (~10 s)
+.venv\Scripts\python.exe -m pytest tests/api                  # needs the DB (~10 min)
+.venv\Scripts\python.exe -m pytest tests --cov --cov-report=term-missing
+.venv\Scripts\ruff.exe check src tests
+```
+
+Notes: a full run exceeds the 10-minute tool limit — run it in the background. If a test hangs, a previous
+test probably left an open transaction on the `db` fixture session (read through `db_engine.connect()`
+instead; see `expiry_of` in `tests/api/test_auth_tokens.py`). Windows tip: write big test files with the
+editor tool; very long bash heredocs sometimes fail to parse.
+
+## 5. Test architecture
+
+```
+pytest.ini / .coveragerc / ruff.toml / requirements-dev.txt   (fakeredis pinned 2.41.0: 2.28 breaks with redis 8)
+scripts/ci_db_setup.sh                    alembic upgrade head + psql storedProcedures/*.sql
+tests/conftest.py                         env defaults (TESTING=true, secrets, local DB guard, REDIS_URL dead),
+                                          autouse stub of FirebaseHandler, mock_repo/mock_logger/mock_helper,
+                                          folder-based markers (unit / api)
+tests/unit/helpers.py                     ok(data) / fail(code, msg) -> BaseResponseDto
+tests/unit/utils|services|middlewares     unit tests (see list below)
+tests/unit/services/fault_injection.py    harness: make the k-th repo call fail/raise for every service method
+tests/api/conftest.py                     db (TRUNCATE all + session), seed, app, anon/student/admin/limited
+                                          clients, client_with(*permissions) factory
+tests/api/factories.py                    faculty/department/year/role(+permissions)/user/pending user/token/
+                                          subject/registration builders
+```
+
+**Seed (`seed` fixture)**: 1 faculty, 1 department (study_type NULL), years 2024 & 2025, roles `admin` (all
+permissions), `student` (none), `limited admin` (only "Add Years"); users admin/student/limited in
+faculty/department/year[0]; each has a refresh `Token` (cookie `token`); subjects `CS101` (everyone
+registered) and `CS102` (nobody). The seeded **`user` role does NOT exist** — registration tests create it.
+
+**Key mechanisms**
+* **Worker-host redirect (by design):** `customRoute._check_for_redirect` 307-redirects writes to the
+  `material`/`file`/`attachment` modules (and bodies with Drive URLs) to `BACKGROUND_WORKER_URL` unless the
+  host counts as the worker. Notifications are likewise forwarded over HTTP. Tests that need the work to
+  run in-process set `monkeypatch.setenv("HOSTED", "true")` (see `test_materials.py`,
+  `test_registration.py`, `test_notifications_auth_public.py`, `test_google_login.py`).
+* **Email DNS check** (`Validator.validate_email`) is monkeypatched in tests that register/send messages.
+* **Google** is stubbed at exactly two seams: `OAuthHandler.authorize_google_redirect/access_token` and
+  `HelperService.get_google_access_token`; Drive/HTTP are tested with a fake `aiohttp.ClientSession`.
+* **Verification code** after `/auth/register` is in the `saved_token` cookie (JSON, Fernet-encrypted code),
+  not in the body.
+* Uses `asyncio` session-scoped loop (`pytest.ini`); never call `asyncio.run()` in tests (it breaks later ones);
+  ContextVars can't be `reset(token)` across async tests — set them back to `None`.
+
+**Unit test files** (also in `services/`: release, role, notification, task, exam, announcement, subject, event, event-organizer, user admin/devices/permissions, helper delivery [push/email/worker/Drive writes], material ZIP download + unique names): `utils/` (validator, jwt/fernet, time/strings/json, caching w/ fakeredis, response+CORS+
+parser, auth cache, mapper+generator, db/cookie/firebase); `middlewares/` (auth all branches, validation,
+rate limit); `services/` (year, faculty, message, note, week, helper pure fns, helper query builders,
+helper access gates, helper Drive/HTTP, helper attachments, failure-propagation harness, pagination-flag
+discovery, access-check status codes).
+
+**API test files** (`tests/api/`): system, years, faculties, departments, subjects, tasks, exams,
+announcements, weeks, notes, roles, events(+organizers+registration), releases/messages/logs, materials,
+users, calendar/completions, notifications/auth/CORS, registration, auth_tokens, google_login.
+
+## 6. Working conventions the owner asked for
+
+* **Known app bugs → write the test for the CORRECT behaviour and mark it
+  `@pytest.mark.xfail(strict=True, reason="KNOWN BUG: …")`.** CI stays green now and turns red (XPASS) when the
+  bug is fixed, reminding us to remove the marker. **Do not change app code unless asked.**
+* If `strict` xfail unexpectedly passes while writing a test, the claim was probably wrong — re-check and
+  retract it honestly (this happened 3 times, see §8).
+* Make "harness never reached the code under test" fail via `pytest.fail` (not `AssertionError`), so
+  `xfail(raises=AssertionError)` cannot mask it.
+* Intended behaviours the owner confirmed (tests document them, not bugs): other-department course lookup
+  returns `[]` for students; materials auto-rename duplicates (`Name (1)`).
+
+## 7. Known bugs: all fixed, no xfail left
+
+The 42 expected failures (15 bugs) were fixed at the owner's request on 2026-12-24 and their markers
+removed; the tests are now ordinary regression tests. The convention in §6 still applies to new bugs.
+
+**Live databases: done 2026-12-24** on development and production: migration `b41c7d92e5fa` applied and
+`get_user_available_subjects` re-applied from `subjectProcedures.sql`. Deploys run neither, so future
+migrations and SQL files must be applied by hand to both.
+
+## 8. Claims that were investigated and retracted (don't re-raise)
+
+* "Duplicate materials allowed at top level" — false; the service auto-renames.
+* "Login nonce not stored" — false; `login_with_google` stores it (I had filtered the line out while reading).
+* "Google token is burned on a validation error" — the service does expire it first, but the controller
+  rolls the transaction back on every failure, so a corrected retry works. Now covered by **passing**
+  regression tests in `tests/api/test_registration.py` (the owner believed it was unintended; it does not
+  manifest). The service ordering is still worth a cleanup but is not user-visible.
+
+## 9. Still to confirm with the owner
+
+* Materials/courses are exempt from the registered-subject restriction in `AuthMiddleware` (students can
+  browse every subject's materials) — documented as current behaviour; confirm it is intended.
+* Real-DB migration check from §3.
+* Add the four CI checks as required status checks in the existing ruleset.
+
+## 10. Remaining work (priority order)
+
+Weakest areas by coverage now (all still partly covered through API tests):
+1. **`materialService`** (33 %): `create`/`update`/overwrite rules, `move_many`, `copy_many`, `fetch_materials_from_drive`,
+   `_recursive_*` helpers (download ZIP + unique naming are done). Drive must stay faked — see §5.
+2. **`userService`** registration/login/Google flows (`create`, `verify_email`, `authenticate_with_google`,
+   `change_google_account`, `resend_token`, `refresh_token`) — unit tests only cover admin/device/permission methods.
+3. **`attachmentService`** (12 %), **`calendarService`** (28 %), `logService`, `userCompletionService`.
+4. **Controllers** (`userController` ~51 %, `materialController` 41 %, `attachment/fileController` ~25 %) and
+   **`BaseRepository`** error/rollback branches.
+5. Cache job: a small API subset with `TESTING=false` + real Redis (response caching, invalidation, request limit) as an extra CI job.
+6. Make the CI checks required in the ruleset, keep raising `--fail-under`
+   (now 70, actual 77), consider widening `ruff.toml`, optionally add Codecov/PR comment.
+
+## 11. Useful facts
+
+* Permissions list: `Role.RoleConfig.ROLES` (`src/core/entities/role.py`); roles need a matching "View X"
+  for every "Add/Edit/Delete X".
+* Auth: refresh-token cookie `token` ↔ `Token` row (type 2); verification token type 0; Google token type 1.
+* Unit-suite runtime ≈ 10 s; API suite ≈ 10 min (≈9 s/test on Windows → much faster on Linux CI).
+* Attribution for commits: end messages with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.

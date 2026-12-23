@@ -93,13 +93,13 @@ class TimezoneHandler:
     def get_abs_diff_in_days(cls, dt1: datetime, dt2: datetime | None = None) -> int:
         if not dt2:
             dt2 = cls.now("UTC")
-        return abs(int((dt1 - dt2).total_seconds() // 86400))
+        return int(abs((dt1 - dt2).total_seconds()) // 86400)
 
     @classmethod
     def get_abs_diff_in_hours(cls, dt1: datetime, dt2: datetime | None = None) -> int:
         if not dt2:
             dt2 = cls.now("UTC")
-        return abs(int((dt1 - dt2).total_seconds() // 3600))
+        return int(abs((dt1 - dt2).total_seconds()) // 3600)
 
     @classmethod
     def get_due_as_str(cls, dt: datetime, timezone: str = "UTC") -> str | None:

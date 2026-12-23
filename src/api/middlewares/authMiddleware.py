@@ -6,6 +6,7 @@ from fastapi.security import APIKeyCookie
 from business.contextVars.userContext import user_context
 from business.contextVars.permissionsContext import permissions_context
 from business.contextVars.requestContext import request_context
+from business.contextVars.sessionContext import session_context
 from core.iMiddlewares.iAuthMiddleware import IAuthMiddleware
 from core.iServices.iUserService import IUserService
 from core.iLoggers.iBaseLogger import IBaseLogger
@@ -14,6 +15,7 @@ from core.entities.user import User
 from core.entities.token import Token
 from core.entities.log import Log
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from core.dtos.baseDtos import BaseResponseDto
 from core.dtos.userDtos import UserSearchDto
 from core.utils.timezoneHandler import TimezoneHandler
 from core.utils.cachingHandler import caching_handler
@@ -95,6 +97,38 @@ class AuthMiddleware(IAuthMiddleware):
                 code=500,
                 message=f"Failed to track user {user.id} activity",
                 source="AuthMiddleware",
+            )
+
+    async def _extend_session(self) -> BaseResponseDto:
+        """Extend the refresh token in its own transaction.
+
+        The request transaction is rolled back unless a controller commits it, so
+        read-only requests would otherwise lose the extension.
+        """
+        try:
+            async with self.session_factory() as session:
+                context_token = session_context.set(session)
+                try:
+                    response = await self.user_service.refresh_token()
+                    if response.success:
+                        await session.commit()
+                    return response
+                finally:
+                    session_context.reset(context_token)
+        except Exception as ex:
+            await self.logger.log(
+                action="RefreshToken",
+                entity="User",
+                level="error",
+                code=500,
+                message="An error occurred while extending the refresh token",
+                details={"error": repr(ex)},
+                source="AuthMiddleware",
+            )
+            return BaseResponseDto(
+                success=False,
+                code=500,
+                message="An error occurred while extending the refresh token",
             )
 
     async def is_logged_in(
@@ -270,7 +304,7 @@ class AuthMiddleware(IAuthMiddleware):
                 TimezoneHandler.get_abs_diff_in_days(token_record.expires_at)
                 < User.RefreshToken.MINIMUM_DAYS
             ):
-                update_refresh_token_response = await self.user_service.refresh_token()
+                update_refresh_token_response = await self._extend_session()
                 if (
                     update_refresh_token_response.success
                     and update_refresh_token_response.data
