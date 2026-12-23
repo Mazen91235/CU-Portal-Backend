@@ -1,8 +1,16 @@
 # CU Portal Backend
 
+[![CI](https://github.com/Mazen91235/CU-Portal-Backend/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mazen91235/CU-Portal-Backend/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Tests](https://img.shields.io/badge/tests-1%2C704-brightgreen)
+![Coverage gate](https://img.shields.io/badge/coverage%20gate-%E2%89%A5%2070%25-brightgreen)
+![Lint: Ruff](https://img.shields.io/badge/lint-ruff-261230)
+
 CU Portal Backend is an asynchronous, modular API for a university student portal. It exposes authenticated user workflows, administrator workflows, public integrations, academic data, announcements, calendar and event management, tasks, notes, materials, messaging, notifications, releases, file operations, and system services.
 
 The project is designed around Clean Architecture ideas: HTTP concerns stay in the API layer, business rules live in services, domain contracts live in `core`, and database/cloud integrations live in infrastructure. The application is composed through dependency injection rather than having controllers construct their own dependencies.
+
+Every push and pull request to `development` and `master` runs through a [CI/CD pipeline](#cicd-pipeline): linting, 1,704 automated tests, a real PostgreSQL database, and a coverage gate. Deployment starts only when all of them pass on `master`.
 
 ## Architecture At A Glance
 
@@ -72,7 +80,17 @@ Infrastructure implements the persistence side of those contracts.
 │       ├── alembic/                    # Versioned schema migrations
 │       ├── repositories/               # Generic async repository implementation
 │       └── storedProcedures/           # Database-side procedures
+├── tests/
+│   ├── unit/                           # Fast tests with every dependency mocked
+│   └── api/                            # End-to-end HTTP tests on a real PostgreSQL
+├── scripts/
+│   └── ci_db_setup.sh                  # Builds the disposable test database
+├── .github/workflows/
+│   ├── ci.yml                          # Lint, tests, and coverage gate
+│   └── deploy.yml                      # Deploys master after CI passes
 ├── requirements.txt
+├── requirements-dev.txt                # Test and lint tools
+├── pytest.ini / .coveragerc / ruff.toml
 ├── alembic.ini
 ├── vercel.json
 └── .env.example
@@ -345,7 +363,7 @@ Create a local `.env` file. Never commit it. The values below describe what each
 
 ### Prerequisites
 
-- Python 3.10 or newer recommended for the current type syntax and dependencies.
+- Python 3.12, the version CI runs on. Python 3.10 is the minimum for the type syntax used.
 - A virtual environment.
 - Redis for cache, authentication-cache, throttling, and lock behavior.
 - PostgreSQL for a production-like local setup, or SQLite for the built-in local fallback.
@@ -397,9 +415,74 @@ Generate a migration only after reviewing the model/schema change:
 alembic revision --autogenerate -m "describe the schema change"
 ```
 
+## Testing
+
+| Suite | Tests | What it covers |
+| --- | --- | --- |
+| Unit (`tests/unit`) | 1,222 | Services, middleware, and utilities, with every dependency mocked |
+| API (`tests/api`) | 482 | Full HTTP requests through the real application and a real PostgreSQL database |
+| **Total** | **1,704** | **77% combined coverage, including branches; CI requires at least 70%** |
+
+How the suite is built:
+
+- **Real database:** API tests run on PostgreSQL built from the actual Alembic migrations and stored functions, so schema and SQL errors are caught too. Data is reset and seeded before every test.
+- **Access rules:** requests are made as anonymous, student, administrator, and limited-permission users.
+- **Failure paths:** a fault-injection harness makes repository calls fail one at a time to check that services report the error instead of hiding it.
+- **No outside calls:** Google, Drive, Firebase, email, and the background worker are replaced with test doubles.
+- **Regression tests:** 15 bugs found while writing the suite were fixed, and their tests now guard against them returning.
+- **Safety guard:** API tests empty every table, so the suite refuses to start unless the database host is local.
+
+### Run the tests
+
+```powershell
+python -m pip install -r requirements-dev.txt
+ruff check src tests
+pytest tests/unit
+```
+
+API tests need an empty, disposable PostgreSQL database. **Never point them at a shared or hosted database.** From a Bash shell such as Git Bash, with `psql` available:
+
+```bash
+export DATABASE_URL="postgresql+asyncpg://postgres:postgres@localhost:5432/cu_portal_test"
+bash scripts/ci_db_setup.sh
+pytest tests/api
+```
+
+For combined coverage, run `pytest tests --cov --cov-report=term-missing`.
+
+## CI/CD Pipeline
+
+```mermaid
+flowchart LR
+    Change[Push or pull request] --> Lint[Lint]
+    Change --> Unit[Unit tests]
+    Change --> API[API tests on PostgreSQL 16]
+    Unit --> Coverage[Coverage gate: at least 70%]
+    API --> Coverage
+    Lint --> Passed{All passed on master?}
+    Coverage --> Passed
+    Passed -->|Yes| Deploy[Deploy and health check]
+    Passed -->|No| Stop[No deployment]
+```
+
+**Continuous integration** (`.github/workflows/ci.yml`) runs on every push and pull request to `development` and `master`:
+
+| Job | Purpose |
+| --- | --- |
+| Lint | Ruff check for syntax errors, undefined names, and invalid comparisons |
+| Unit tests | Runs the mocked suite |
+| API tests | Starts PostgreSQL 16, applies all migrations and stored functions, then runs the HTTP suite |
+| Coverage gate | Combines both coverage reports, fails below 70%, and saves the report as an artifact |
+
+A newer push cancels the outdated run on the same branch.
+
+**Continuous deployment** (`.github/workflows/deploy.yml`) runs only after CI succeeds for a push to `master`; pull requests never deploy. It connects to the server over SSH, updates the code and dependencies, restarts the service, and polls `/system/health`. The deployment is marked as failed if the API does not become healthy.
+
+Database migrations and stored functions are not applied by the deployment. Apply them separately with `alembic upgrade head` and the files in `src/infrastructure/storedProcedures`.
+
 ## Deployment
 
-`vercel.json` configures the Vercel Python runtime:
+Besides the server deployment described in [CI/CD Pipeline](#cicd-pipeline), `vercel.json` configures the Vercel Python runtime:
 
 - Entrypoint: `src/app.py`
 - Runtime: `@vercel/python`
@@ -424,9 +507,11 @@ This project demonstrates practical backend engineering beyond basic CRUD:
 - Route-level timeout controls and background-worker delegation.
 - Generic repositories and interfaces that reduce feature duplication.
 - Versioned database evolution through Alembic.
+- 1,704 automated tests, including end-to-end API tests on a real PostgreSQL database.
+- A CI/CD pipeline that blocks deployment when linting, tests, or the coverage gate fail.
 - Standard response envelopes and centralized response/error handling.
 - Operational logging around authentication, cache failures, timeouts, throttling, and user activity.
 
 ## Summary
 
-CU Portal Backend is a production-oriented academic platform API built with FastAPI, SQLAlchemy, PostgreSQL, Redis, Pydantic, Alembic, Firebase, Google integrations, and dependency injection. Its most important design characteristic is the separation of concerns: HTTP adapters remain thin, business rules are testable in services, persistence is replaceable behind repositories, and cross-cutting concerns such as authorization, caching, throttling, timeouts, and transaction cleanup are applied consistently at the application boundary.
+CU Portal Backend is a production-oriented academic platform API built with FastAPI, SQLAlchemy, PostgreSQL, Redis, Pydantic, Alembic, Firebase, Google integrations, and dependency injection. Its most important design characteristic is the separation of concerns: HTTP adapters remain thin, business rules are tested in services, persistence is replaceable behind repositories, and cross-cutting concerns such as authorization, caching, throttling, timeouts, and transaction cleanup are applied consistently at the application boundary.

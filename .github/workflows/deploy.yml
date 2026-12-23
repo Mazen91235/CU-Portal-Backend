@@ -10,7 +10,9 @@ on:
 jobs:
     deploy:
         name: Deploy to DigitalOcean Droplet
-        if: ${{ github.event.workflow_run.conclusion == 'success' }}
+        # The branch filter above matches by name only, so a pull request from a fork's
+        # "master" would match too. Requiring a push limits deploys to this repository.
+        if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
         runs-on: ubuntu-latest
 
         steps:

@@ -2,7 +2,7 @@
 
 > Read this first in a new session. It explains the goal, what exists, how it works, what is
 > finished, what is left, and the working rules the owner asked for. Branch: `development`.
-> Nothing here has been pushed yet; the GitHub workflow has never run on GitHub.
+> The CI workflow runs on GitHub for every push and pull request to `development` and `master`.
 
 ## 1. Goal and plan
 
@@ -24,11 +24,10 @@ and no tests**. The agreed plan:
 | Tests | **1,704 passed, 0 expected failures**; run API files in parallel, one database per group |
 | Coverage | **77 %** combined (unit + API); CI gate set to **70 %** in `.github/workflows/ci.yml` |
 | Lint | `ruff check src tests` passes (minimal ruleset in `ruff.toml`) |
-| CI workflow | `.github/workflows/ci.yml` written, **not yet run on GitHub** |
-| Deploy gate | `deploy.yml` now triggers via `workflow_run` of "CI" and only if it succeeded on `master` |
-| Branch protection | **Not done** (GitHub setting, owner must enable: require CI checks on `master`) |
-| Git | Everything committed on `development` (latest feature commit `736493b`); the final burned-token
-tests / gate change / this file may be uncommitted — run `git status` and commit them |
+| CI workflow | `.github/workflows/ci.yml` runs on GitHub (first green run: `1bfb021`) |
+| Deploy gate | `deploy.yml` now triggers via `workflow_run` of "CI" and only if it succeeded for a **push** to `master` (fork pull requests cannot deploy) |
+| Branch protection | A ruleset requires a pull request and one approval on `master`/`development` (admins can bypass); **CI checks are not required by it yet** |
+| Git | Work happens on `development` and reaches `master` by pull request |
 
 ## 3. Safety rules (important)
 
@@ -127,12 +126,9 @@ users, calendar/completions, notifications/auth/CORS, registration, auth_tokens,
 The 42 expected failures (15 bugs) were fixed at the owner's request on 2026-12-24 and their markers
 removed; the tests are now ordinary regression tests. The convention in §6 still applies to new bugs.
 
-**Live database: PENDING, needs the owner's confirmation.** Deploys do not run these:
-1. Migration `b41c7d92e5fa` drops `idx_department_faculty_id_name` and `idx_department_faculty_id_code`.
-   Until it runs, creating a department with study type "Both" (or the same name in the other type)
-   is rejected with 400.
-2. Re-apply `src/infrastructure/storedProcedures/subjectProcedures.sql` (`get_user_available_subjects`).
-   Until then, faculties without a "General" department still get an empty course list.
+**Live databases: done 2026-12-24** on development and production: migration `b41c7d92e5fa` applied and
+`get_user_available_subjects` re-applied from `subjectProcedures.sql`. Deploys run neither, so future
+migrations and SQL files must be applied by hand to both.
 
 ## 8. Claims that were investigated and retracted (don't re-raise)
 
@@ -148,8 +144,7 @@ removed; the tests are now ordinary regression tests. The convention in §6 stil
 * Materials/courses are exempt from the registered-subject restriction in `AuthMiddleware` (students can
   browse every subject's materials) — documented as current behaviour; confirm it is intended.
 * Real-DB migration check from §3.
-* Enable branch protection + decide when to push (first GitHub run is the real test of `ci.yml`'s
-  Postgres service job and the artifact/coverage-combine steps).
+* Add the four CI checks as required status checks in the existing ruleset.
 
 ## 10. Remaining work (priority order)
 
@@ -162,7 +157,7 @@ Weakest areas by coverage now (all still partly covered through API tests):
 4. **Controllers** (`userController` ~51 %, `materialController` 41 %, `attachment/fileController` ~25 %) and
    **`BaseRepository`** error/rollback branches.
 5. Cache job: a small API subset with `TESTING=false` + real Redis (response caching, invalidation, request limit) as an extra CI job.
-6. After pushing: verify the GitHub run end-to-end, enable branch protection, keep raising `--fail-under`
+6. Make the CI checks required in the ruleset, keep raising `--fail-under`
    (now 70, actual 77), consider widening `ruff.toml`, optionally add Codecov/PR comment.
 
 ## 11. Useful facts
