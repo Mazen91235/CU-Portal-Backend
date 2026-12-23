@@ -1,13 +1,12 @@
 from fastapi import APIRouter, Request, Depends
-from api.routes.customRoute import CustomRoute
 from core.iControllers.iSystemController import ISystemController
 from core.dtos.baseDtos import BaseResponseDto
 
 
 def create_system_public_router(controller_provider):
-    router = APIRouter(
-        prefix="/system", tags=["Public System"], route_class=CustomRoute
-    )
+    # Plain route on purpose: CustomRoute caches every GET in Redis, and health checks
+    # poll every few seconds, so a Redis failure would add a log row on each poll.
+    router = APIRouter(prefix="/system", tags=["Public System"])
 
     def _get_controller() -> ISystemController:
         return controller_provider()

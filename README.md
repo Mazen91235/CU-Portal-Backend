@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Mazen91235/CU-Portal-Backend/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mazen91235/CU-Portal-Backend/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
-![Tests](https://img.shields.io/badge/tests-1%2C704-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1%2C705-brightgreen)
 ![Coverage gate](https://img.shields.io/badge/coverage%20gate-%E2%89%A5%2070%25-brightgreen)
 ![Lint: Ruff](https://img.shields.io/badge/lint-ruff-261230)
 
@@ -10,7 +10,7 @@ CU Portal Backend is an asynchronous, modular API for a university student porta
 
 The project is designed around Clean Architecture ideas: HTTP concerns stay in the API layer, business rules live in services, domain contracts live in `core`, and database/cloud integrations live in infrastructure. The application is composed through dependency injection rather than having controllers construct their own dependencies.
 
-Every push and pull request to `development` and `master` runs through a [CI/CD pipeline](#cicd-pipeline): linting, 1,704 automated tests, a real PostgreSQL database, and a coverage gate. Deployment starts only when all of them pass on `master`.
+Every push and pull request to `development` and `master` runs through a [CI/CD pipeline](#cicd-pipeline): linting, 1,705 automated tests, a real PostgreSQL database, and a coverage gate. Deployment starts only when all of them pass on `master`.
 
 ## Architecture At A Glance
 
@@ -419,9 +419,9 @@ alembic revision --autogenerate -m "describe the schema change"
 
 | Suite | Tests | What it covers |
 | --- | --- | --- |
-| Unit (`tests/unit`) | 1,222 | Services, middleware, and utilities, with every dependency mocked |
+| Unit (`tests/unit`) | 1,223 | Services, middleware, and utilities, with every dependency mocked |
 | API (`tests/api`) | 482 | Full HTTP requests through the real application and a real PostgreSQL database |
-| **Total** | **1,704** | **77% combined coverage, including branches; CI requires at least 70%** |
+| **Total** | **1,705** | **77% combined coverage, including branches; CI requires at least 70%** |
 
 How the suite is built:
 
@@ -507,7 +507,7 @@ This project demonstrates practical backend engineering beyond basic CRUD:
 - Route-level timeout controls and background-worker delegation.
 - Generic repositories and interfaces that reduce feature duplication.
 - Versioned database evolution through Alembic.
-- 1,704 automated tests, including end-to-end API tests on a real PostgreSQL database.
+- 1,705 automated tests, including end-to-end API tests on a real PostgreSQL database.
 - A CI/CD pipeline that blocks deployment when linting, tests, or the coverage gate fail.
 - Standard response envelopes and centralized response/error handling.
 - Operational logging around authentication, cache failures, timeouts, throttling, and user activity.
