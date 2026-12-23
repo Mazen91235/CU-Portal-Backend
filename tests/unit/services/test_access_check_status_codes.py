@@ -6,11 +6,8 @@ not touch it. Services must forward that code. Several hard-code 403 instead, so
 request that references a non-existent id is reported as "forbidden": misleading to
 clients and impossible to tell apart from a real permission problem.
 
-Cases marked KNOWN_BUG are xfail(strict=True): they document the wrong behaviour and
-turn the build red (XPASS) the moment someone fixes it, prompting removal of the marker.
-
 Each case arranges the mocked repositories so execution really reaches the access
-check; if it does not, the test FAILS (it is not swallowed by the xfail marker).
+check; if it does not, the test fails.
 """
 
 from unittest.mock import AsyncMock, MagicMock
@@ -25,12 +22,6 @@ from business.services.materialService import MaterialService
 from business.services.subjectService import SubjectService
 from business.services.taskService import TaskService
 from tests.unit.helpers import fail, ok
-
-KNOWN_BUG = pytest.mark.xfail(
-    strict=True,
-    reason="KNOWN BUG: access-check 404 (resource not found) is reported as 403",
-    raises=AssertionError,
-)
 
 
 def stub():
@@ -69,7 +60,7 @@ FORWARDS_CORRECTLY = [
     pytest.param(SubjectService, 3, "create", create_flow(), id="subject-create"),
     pytest.param(SubjectService, 3, "update", update_flow(), id="subject-update"),
 ]
-HARD_CODES_403 = [
+OTHER_SERVICES = [
     pytest.param(DepartmentService, 2, "create", default, id="department-create"),
     pytest.param(DepartmentService, 2, "update", default, id="department-update"),
     pytest.param(AnnouncementService, 2, "create", create_flow(), id="announcement-create"),
@@ -117,8 +108,6 @@ async def call_with_access_result(service_cls, repo_count, method, arrange, resu
     helper.verify_restricted_access.return_value = result
     response = await getattr(service, method)(make_data())
     if helper.verify_restricted_access.await_count < 1:
-        # pytest.fail is not an AssertionError, so xfail(raises=AssertionError)
-        # cannot mask a harness problem.
         pytest.fail(
             f"{service_cls.__name__}.{method} never reached the access check "
             f"(returned {response.code}: {response.message}); fix the arrangement"
@@ -137,8 +126,7 @@ async def test_missing_reference_is_404_when_service_forwards_the_code(
     assert response.success is False and response.code == 404
 
 
-@KNOWN_BUG
-@pytest.mark.parametrize("service_cls,repo_count,method,arrange", HARD_CODES_403)
+@pytest.mark.parametrize("service_cls,repo_count,method,arrange", OTHER_SERVICES)
 async def test_missing_reference_is_reported_as_404_not_403(
     service_cls, repo_count, method, arrange
 ):
@@ -154,7 +142,7 @@ async def test_missing_reference_is_reported_as_404_not_403(
 
 # ---------- a real denial must stay 403 ----------
 @pytest.mark.parametrize(
-    "service_cls,repo_count,method,arrange", FORWARDS_CORRECTLY + HARD_CODES_403
+    "service_cls,repo_count,method,arrange", FORWARDS_CORRECTLY + OTHER_SERVICES
 )
 async def test_genuine_access_denial_is_403(service_cls, repo_count, method, arrange):
     response = await call_with_access_result(

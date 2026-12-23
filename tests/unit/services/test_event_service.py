@@ -118,7 +118,7 @@ async def test_create_success_and_notification(svc, repos, mock_helper):
 async def test_create_access_and_organizer_checks(svc, repos, mock_helper):
     prime_create(repos)
     mock_helper.verify_restricted_access.return_value = fail(404, "x")
-    assert (await svc.create(dto())).code == 403
+    assert (await svc.create(dto())).code == 404
     mock_helper.verify_restricted_access.return_value = ok(True)
     repos.organizer.find_one.return_value = ok(None)
     assert (await svc.create(dto())).code == 404

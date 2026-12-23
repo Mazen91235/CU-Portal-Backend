@@ -199,11 +199,34 @@ async def test_logged_in_extends_token_close_to_expiry(mw, ctxvars):
     mw.token_repository.find_one.return_value = ok(token_record(days=2))
     mw.user_service.find_one.return_value = ok(make_user())
     mw.user_service.refresh_token.return_value = ok(True)
+    session = AsyncMock()
+    mw.session_factory.return_value.__aenter__.return_value = session
 
     await mw.is_logged_in(make_request(), "tok")
 
     mw.user_service.refresh_token.assert_awaited_once()
+    session.commit.assert_awaited_once()  # persisted even if the request rolls back
     mw.logger.log.assert_awaited()  # logs the successful extension
+
+
+@pytest.mark.parametrize("failure", ["refused", "crash"])
+async def test_failed_extension_does_not_block_the_request(mw, ctxvars, failure):
+    ctxvars()
+    mw.token_repository.find_one.return_value = ok(token_record(days=2))
+    mw.user_service.find_one.return_value = ok(make_user())
+    session = AsyncMock()
+    mw.session_factory.return_value.__aenter__.return_value = session
+    mw.session_factory.return_value.__aexit__.return_value = False
+    if failure == "crash":
+        mw.user_service.refresh_token.side_effect = RuntimeError
+    else:
+        mw.user_service.refresh_token.return_value = fail(500, "x")
+    req = make_request()
+
+    await mw.is_logged_in(req, "tok")
+
+    assert req.state.user is not None
+    session.commit.assert_not_awaited()
 
 
 async def test_logged_in_user_without_role_has_no_permissions(mw, ctxvars):

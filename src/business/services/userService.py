@@ -3573,7 +3573,7 @@ class UserService(IUserService):
                     message=user_permissions_response.message,
                 )
             user_permissions = user_permissions_response.data
-            if not user_permissions:
+            if user_permissions is None:
                 await self.logger.log(
                     action="HasPermissions",
                     entity="User",

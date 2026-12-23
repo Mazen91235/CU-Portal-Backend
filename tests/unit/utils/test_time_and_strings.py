@@ -63,15 +63,6 @@ def test_abs_diff_later_minus_earlier():
     assert TZ.get_abs_diff_in_hours(b, a) == 53
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "KNOWN BUG: get_abs_diff_in_days/hours floor BEFORE abs(), so the result depends "
-        "on argument order (2d5h gives 2 one way and 3 the other). An 'absolute "
-        "difference' must be symmetric; use abs() on the seconds first."
-    ),
-)
 @pytest.mark.parametrize("func", [TZ.get_abs_diff_in_days, TZ.get_abs_diff_in_hours])
 def test_abs_diff_is_symmetric(func):
     a = datetime(2025, 1, 1, tzinfo=timezone.utc)

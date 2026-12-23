@@ -21,7 +21,7 @@ and no tests**. The agreed plan:
 
 | Item | State |
 |---|---|
-| Tests | **1,651 passed + 42 expected failures** (strict `xfail` = known bugs), last full run ~12 min |
+| Tests | **1,704 passed, 0 expected failures**; run API files in parallel, one database per group |
 | Coverage | **77 %** combined (unit + API); CI gate set to **70 %** in `.github/workflows/ci.yml` |
 | Lint | `ruff check src tests` passes (minimal ruleset in `ruff.toml`) |
 | CI workflow | `.github/workflows/ci.yml` written, **not yet run on GitHub** |
@@ -122,24 +122,17 @@ users, calendar/completions, notifications/auth/CORS, registration, auth_tokens,
 * Intended behaviours the owner confirmed (tests document them, not bugs): other-department course lookup
   returns `[]` for students; materials auto-rename duplicates (`Name (1)`).
 
-## 7. Known bugs flagged as strict xfail (42 expected failures)
+## 7. Known bugs: all fixed, no xfail left
 
-| # | Bug | Where tested |
-|---|---|---|
-| 1 | CORS allow-list accepts any origin containing `"google"` (`evil-google.com`) — security | `unit/utils/test_response_and_parser.py` |
-| 2 | `is_allowed_domain` is a suffix match (`evilcu.edu.eg` skips approval) — security | `unit/utils/test_validator.py` |
-| 3 | `get_abs_diff_in_days/hours` depend on argument order (floor before abs) | `unit/utils/test_time_and_strings.py` |
-| 4 | 14 service methods turn "referenced faculty/dept/year/subject not found" (404) into 403 (department, announcement, event, exam, task × create/update/delete) | `unit/services/test_access_check_status_codes.py`, `api/test_departments.py` |
-| 5 | `study_type: "Both"` creates ONE `Credit` department (entity mutated & re-added; unique index would also block it) | `api/test_departments.py` |
-| 6 | `get_user_available_subjects` returns `[]` for a student's OWN department when the faculty has no "General" department (`IF NOT FOUND` tests the wrong query) | `api/test_subjects.py` |
-| 7 | `GET /user/courses/available` without the filter → 500 (AttributeError) instead of 4xx | `api/test_subjects.py` |
-| 8 | `has_permissions` returns 404 "log in again" for a logged-in user with an empty permission set | `api/test_users.py` |
-| 9 | `/user/has-permissions` demands `is_and` although the DTO defaults it | `api/test_users.py` |
-| 10 | `NoteService/WeekService/EventService/EventOrganizerService.find` drop `next_page` (no pagination) | `unit/services/test_pagination_flag.py`, `api/test_notes.py`, `api/test_weeks.py` |
-| 11 | Sliding session expiry is only persisted on WRITE requests; GET requests roll it back, so read-only users are logged out ~30 days after login | `api/test_auth_tokens.py` |
-| 12 | `get_file_type` never returns `"folder"` (`"gdrive"` matches first) | `unit/services/test_helper_service_pure.py` |
-| 13 | Drive folder URLs keep their query string in the id (`FOLDER?usp=sharing`) | same file |
-| 14 | `Generator`: Optional nested models stay dicts; list payloads break set-based relationships (latent, not reachable today) | `unit/utils/test_mapper_generator.py` |
+The 42 expected failures (15 bugs) were fixed at the owner's request on 2026-12-24 and their markers
+removed; the tests are now ordinary regression tests. The convention in §6 still applies to new bugs.
+
+**Live database: PENDING, needs the owner's confirmation.** Deploys do not run these:
+1. Migration `b41c7d92e5fa` drops `idx_department_faculty_id_name` and `idx_department_faculty_id_code`.
+   Until it runs, creating a department with study type "Both" (or the same name in the other type)
+   is rejected with 400.
+2. Re-apply `src/infrastructure/storedProcedures/subjectProcedures.sql` (`get_user_available_subjects`).
+   Until then, faculties without a "General" department still get an empty course list.
 
 ## 8. Claims that were investigated and retracted (don't re-raise)
 

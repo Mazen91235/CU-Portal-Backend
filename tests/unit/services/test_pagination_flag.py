@@ -17,9 +17,6 @@ import pytest
 import business.services as services_pkg
 from tests.unit.helpers import ok
 
-# Known offenders: find() builds a fresh response without next_page.
-KNOWN_BUG = {"NoteService", "WeekService", "EventService", "EventOrganizerService"}
-
 
 def discover():
     found = []
@@ -69,22 +66,10 @@ SERVICES = discover()
 def test_discovery_found_the_list_services():
     names = {c.__name__ for c in SERVICES}
     assert {"YearService", "WeekService", "NoteService", "TaskService"} <= names
-    assert KNOWN_BUG <= names, "a known offender disappeared; update KNOWN_BUG"
 
 
 @pytest.mark.parametrize("cls", SERVICES, ids=lambda c: c.__name__)
-async def test_find_forwards_next_page_from_the_repository(cls, request):
-    if cls.__name__ in KNOWN_BUG:
-        request.applymarker(
-            pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason=(
-                    f"KNOWN BUG: {cls.__name__}.find() drops next_page, so the list "
-                    "endpoint can never report that another page exists"
-                ),
-            )
-        )
+async def test_find_forwards_next_page_from_the_repository(cls):
     service, _ = build(cls)
 
     response = await service.find(data=MagicMock())

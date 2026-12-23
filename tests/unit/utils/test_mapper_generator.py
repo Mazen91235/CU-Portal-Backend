@@ -144,15 +144,6 @@ def test_generate_builds_nested_lists_and_bare_nested_models():
     assert Generator.generate(OuterBare, {"inner": {"n": 1}}).inner.n == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AttributeError,
-    reason=(
-        "KNOWN BUG (latent): a nested model declared Optional (`Inner | None`) is left as a plain "
-        "dict because Generator only builds it when the annotation is a bare class. No current "
-        "DTO has such a field, so it is not reachable today."
-    ),
-)
 def test_generate_builds_optional_nested_models():
     out = Generator.generate(Outer, {"name": "x", "required_inner": {"n": 1}})
     assert out.required_inner.n == 1
@@ -179,15 +170,6 @@ def test_generate_sqlalchemy_entity_with_columns_and_relationships():
     assert isinstance(user.year, Year) and user.year.year == 2026
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason=(
-        "KNOWN BUG (latent): relationships here use collection_class=set, but Generator passes a "
-        "list, so SQLAlchemy raises 'list is not set-like'. Only {'id': ...} payloads are used "
-        "today, so it is not reachable yet."
-    ),
-)
 def test_generate_sqlalchemy_collection_relationship():
     year = Generator.generate(
         Year,

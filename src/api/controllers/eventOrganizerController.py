@@ -133,6 +133,7 @@ class EventOrganizerController(IEventOrganizerController):
                 success=True,
                 code=200,
                 data=event_organizers_mapped,
+                next_page=response.next_page,
             )
         except Exception as e:
             await self.logger.log(

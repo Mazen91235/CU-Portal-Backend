@@ -113,13 +113,6 @@ async def test_student_cannot_delete_week(admin_client, student_client):
     assert (await student_client.delete(f"/admin/weeks/{week['id']}")).status_code == 403
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: WeekService.find drops next_page, so GET /user/weeks never reports "
-        "that another page exists and clients cannot paginate."
-    ),
-)
 async def test_list_reports_next_page_when_more_weeks_exist(admin_client, student_client):
     import json
 

@@ -92,15 +92,6 @@ async def test_available_courses_outside_own_or_general_department_is_empty(
     assert res.status_code == 200 and res.json()["data"] == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG (get_user_available_subjects, subjectProcedures.sql): `IF NOT FOUND` is "
-        "evaluated after the 'General' department lookup, so FOUND reflects THAT query. In a "
-        "faculty without a 'General' department the function returns [] even when a student "
-        "asks for their OWN department's unregistered courses."
-    ),
-)
 async def test_students_own_department_courses_do_not_depend_on_a_general_department(
     student_client, seed
 ):
@@ -109,15 +100,6 @@ async def test_students_own_department_courses_do_not_depend_on_a_general_depart
     assert seed.subject_ids[1] in [c["id"] for c in res.json()["data"]]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: GET /user/courses/available without the required department/year "
-        "filter crashes with AttributeError and answers 500 instead of a 4xx "
-        "(SubjectService.get_available reads data.department_id on an object where the "
-        "unset field does not exist)."
-    ),
-)
 async def test_available_courses_without_filter_is_a_client_error_not_500(student_client):
     res = await student_client.get("/user/courses/available")
     assert 400 <= res.status_code < 500

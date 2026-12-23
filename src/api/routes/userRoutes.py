@@ -98,7 +98,7 @@ def create_user_user_router(
         dependencies=[
             Depends(_is_logged_in),
             Depends(allow_inactive()),
-            Depends(_validate("required_permissions", "is_and")),
+            Depends(_validate("required_permissions")),
         ],
         response_model=BaseResponseDto[bool],
         status_code=200,

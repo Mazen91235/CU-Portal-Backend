@@ -8,10 +8,8 @@ load_dotenv()  # Load environment variables from .env file
 
 
 class Validator:
-    ALLOWED_DOMAINS = [
-        "cu.edu.eg",
-        "stud.cu.edu.eg",
-    ]
+    # Each domain also covers all of its subdomains (e.g. stud.cu.edu.eg)
+    ALLOWED_DOMAINS = ["cu.edu.eg"]
 
     ALLOWED_FILE_TYPES = [
         "image",
@@ -78,7 +76,11 @@ class Validator:
 
     @staticmethod
     def is_allowed_domain(domain: str) -> bool:
-        return any(domain.endswith(allowed) for allowed in Validator.ALLOWED_DOMAINS)
+        domain = domain.strip().lower()
+        return any(
+            domain == allowed or domain.endswith(f".{allowed}")
+            for allowed in Validator.ALLOWED_DOMAINS
+        )
 
     @staticmethod
     def is_allowed_file_type(

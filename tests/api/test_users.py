@@ -58,14 +58,6 @@ async def test_has_permissions_and_or_semantics(admin_client, required, is_and, 
     assert res.json()["data"] is expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: UserService.has_permissions treats an EMPTY permission set as 'user not "
-        "found' and answers 404 'please log in again' instead of data=false. Any logged-in "
-        "user whose role has no permissions (e.g. a plain student) is told they are logged out."
-    ),
-)
 async def test_user_without_permissions_gets_false_not_404(student_client):
     res = await student_client.post(
         "/user/has-permissions", json={"required_permissions": ["Add Years"], "is_and": True}
@@ -73,13 +65,6 @@ async def test_user_without_permissions_gets_false_not_404(student_client):
     assert res.status_code == 200 and res.json()["data"] is False
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: the route validates that `is_and` is present although "
-        "UserHasPermissionsDto defaults it to True, so omitting it answers 400."
-    ),
-)
 async def test_is_and_is_optional_as_the_dto_declares(admin_client):
     res = await admin_client.post("/user/has-permissions", json={"required_permissions": ["Add Years"]})
     assert res.status_code == 200 and res.json()["data"] is True

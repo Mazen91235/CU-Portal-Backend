@@ -128,6 +128,7 @@ class NoteController(INoteController):
                 success=True,
                 code=200,
                 data=notes_mapped,
+                next_page=response.next_page,
             )
 
         except Exception as e:

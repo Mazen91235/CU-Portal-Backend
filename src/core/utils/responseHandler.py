@@ -98,6 +98,18 @@ class ResponseHandler:
         response = Response(status_code=204)
         return cls.attach_cors_headers(request, response, allowed_origins)
 
+    @staticmethod
+    def _is_google_origin(origin: str) -> bool:
+        """True only for https://google.com and its subdomains (e.g. accounts.google.com)."""
+        try:
+            parsed = urllib.parse.urlsplit(origin)
+            host = parsed.hostname or ""
+        except ValueError:
+            return False
+        return parsed.scheme == "https" and (
+            host == "google.com" or host.endswith(".google.com")
+        )
+
     @classmethod
     def attach_cors_headers(
         cls,
@@ -113,7 +125,7 @@ class ResponseHandler:
         if (
             real_origin
             and real_origin not in allowed_origins
-            and "google" not in real_origin
+            and not cls._is_google_origin(real_origin)
         ):
             response = cls.generate_response(
                 success=False,

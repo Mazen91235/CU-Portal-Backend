@@ -292,6 +292,14 @@ class SubjectController(ISubjectController):
             entity_search_dto = Generator[
                 SubjectSearchAvailableDto
             ].generate_from_query(SubjectSearchAvailableDto, query)
+            if not getattr(entity_search_dto, "department_id", None) or not getattr(
+                entity_search_dto, "year_id", None
+            ):
+                return ResponseHandler.generate_response(
+                    success=False,
+                    code=400,
+                    message="Department ID and Year ID are required to fetch available courses.",
+                )
             response = await self.subject_service.get_available(entity_search_dto)
             if not response.success:
                 return ResponseHandler.generate_response(

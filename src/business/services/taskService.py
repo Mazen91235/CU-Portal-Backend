@@ -285,15 +285,15 @@ class TaskService(ITaskService):
                     action="Create",
                     entity="Task",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user {logged_in_user.id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="TaskService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to create task for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             data.details = {} if not data.details else data.details
             urls = data.details.get("urls", [])
@@ -580,15 +580,15 @@ class TaskService(ITaskService):
                     action="Update",
                     entity="Task",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user {logged_in_user.id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="TaskService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to update task for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             logged_in_user_permissions_response = (
                 await self.helper_service.get_logged_in_user_permissions()
@@ -932,15 +932,15 @@ class TaskService(ITaskService):
                     action="Delete",
                     entity="Task",
                     level="warning",
-                    code=403,
+                    code=verify_restricted_access_response.code,
                     message=f"Failed to verify restricted access for user {logged_in_user.id}: {verify_restricted_access_response.message}",
                     details={"error": verify_restricted_access_response.error},
                     source="TaskService",
                 )
                 return BaseResponseDto(
                     success=False,
-                    code=403,
-                    message="User does not have access to delete task for the specified criteria.",
+                    code=verify_restricted_access_response.code,
+                    message=verify_restricted_access_response.message,
                 )
             logged_in_user_permissions_response = (
                 await self.helper_service.get_logged_in_user_permissions()

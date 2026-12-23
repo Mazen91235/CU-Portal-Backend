@@ -221,16 +221,6 @@ async def test_a_session_close_to_expiry_is_extended_by_a_write_request(app, db,
     assert days_left(await expiry_of(db_engine, token)) >= 29
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "KNOWN BUG: the sliding session extension is written inside the request transaction, "
-        "which app.py rolls back unless a controller commits. GET controllers never commit, so a "
-        "user who only reads data (most traffic) is never extended and is logged out ~30 days "
-        "after login despite daily use. It is only persisted on write requests."
-    ),
-)
 @pytest.mark.parametrize("path", ["/user/me", "/user/years/"])
 async def test_a_session_close_to_expiry_is_extended_by_a_read_request(app, db, db_engine, seed, path):
     token = await factories.make_refresh_token(db, seed.users["student"], days=2)

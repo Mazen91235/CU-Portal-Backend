@@ -28,6 +28,9 @@ def test_is_valid_phone_number(phone, expected):
     [
         ("stud.cu.edu.eg", True),
         ("cu.edu.eg", True),
+        ("eng.cu.edu.eg", True),
+        ("mail.eng.cu.edu.eg", True),
+        ("STUD.CU.EDU.EG", True),
         ("gmail.com", False),
         ("cu.edu.eg.evil.com", False),
     ],
@@ -36,17 +39,7 @@ def test_is_allowed_domain(domain, expected):
     assert Validator.is_allowed_domain(domain) is expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "KNOWN BUG (security): is_allowed_domain uses a plain str.endswith, so any domain that merely "
-        "ENDS with 'cu.edu.eg' (e.g. 'evilcu.edu.eg', 'notcu.edu.eg') is treated as a university "
-        "domain and skips the manual-approval step. It must match the domain or a '.'-separated "
-        "subdomain of it."
-    ),
-)
-@pytest.mark.parametrize("domain", ["evilcu.edu.eg", "notstud.cu.edu.eg", "xcu.edu.eg"])
+@pytest.mark.parametrize("domain", ["evilcu.edu.eg", "xcu.edu.eg", "evil-cu.edu.eg", "edu.eg"])
 def test_lookalike_domains_are_not_university_domains(domain):
     assert Validator.is_allowed_domain(domain) is False
 

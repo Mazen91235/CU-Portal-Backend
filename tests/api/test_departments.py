@@ -57,14 +57,6 @@ async def test_admin_creates_department(admin_client, seed):
     assert data["code"] == "PHY" and data["study_type"] == "Mainstream"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: study_type=Both stores a single Credit row. DepartmentService "
-        "mutates and re-adds the same entity instead of creating two, and the unique "
-        "index on (faculty_id, lower(name)) would also forbid two same-named rows."
-    ),
-)
 async def test_create_both_study_types_makes_two_rows(admin_client, seed):
     before = len(await all_departments(admin_client))
     res = await admin_client.post(
@@ -93,24 +85,25 @@ async def test_duplicate_code_in_same_faculty_is_400(admin_client, seed):
     assert dup.status_code == 400
 
 
-async def test_same_name_for_other_study_type_is_rejected_by_unique_index(admin_client, seed):
-    # The service only compares within a study type, but the DB index
-    # (faculty_id, lower(name)) makes names unique per faculty regardless.
-    await admin_client.post("/admin/departments/", json=payload(seed))
+async def test_same_name_is_allowed_for_the_other_study_type(admin_client, seed):
+    first = await admin_client.post("/admin/departments/", json=payload(seed))
+    assert first.status_code == 201
     res = await admin_client.post(
         "/admin/departments/", json=payload(seed, study_type="Credit")
+    )
+    assert res.status_code == 201
+
+
+@pytest.mark.parametrize("study_type", ["Mainstream", "Credit", "Both"])
+async def test_name_of_a_department_without_study_type_is_taken_for_all(admin_client, seed, study_type):
+    # The seeded "Computer Science" has no study type; no unique index covers that case.
+    res = await admin_client.post(
+        "/admin/departments/",
+        json=payload(seed, name="computer science", study_type=study_type),
     )
     assert res.status_code == 400
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: the access check runs first and DepartmentService hard-codes 403, so "
-        "a non-existent faculty_id is reported as 'forbidden' instead of 404. See "
-        "tests/unit/services/test_access_check_status_codes.py for the full list."
-    ),
-)
 async def test_create_with_unknown_faculty_is_404(admin_client, seed):
     res = await admin_client.post(
         "/admin/departments/", json=payload(seed, faculty_id=9999)

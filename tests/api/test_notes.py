@@ -134,13 +134,6 @@ async def test_delete_missing_note_is_404(student_client):
     assert (await student_client.delete("/user/notes/9999")).status_code == 404
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "KNOWN BUG: NoteService.find drops next_page, so GET /user/notes never reports "
-        "that another page exists and clients cannot paginate."
-    ),
-)
 async def test_list_reports_next_page_when_more_notes_exist(student_client):
     import json
 

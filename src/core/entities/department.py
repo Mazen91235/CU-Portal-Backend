@@ -110,18 +110,6 @@ class Department(Base):
             func.lower(code),
             unique=True,
         ),
-        Index(
-            "idx_department_faculty_id_name",
-            "faculty_id",
-            func.lower(name),
-            unique=True,
-        ),
-        Index(
-            "idx_department_faculty_id_code",
-            "faculty_id",
-            func.lower(code),
-            unique=True,
-        ),
     )
     __mapper_args__ = {
         "version_id_col": version,

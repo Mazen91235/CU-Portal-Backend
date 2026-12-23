@@ -441,7 +441,7 @@ async def test_has_permissions_and_or_semantics(svc, repos, required, is_and, ex
 async def test_has_permissions_failures(svc, repos):
     repos.role.find_one.return_value = fail(500, "f")
     assert (await svc.has_permissions(need(["A"], True))).code == 500
-    svc.get_user_permissions = AsyncMock(return_value=ok([]))
+    svc.get_user_permissions = AsyncMock(return_value=ok(None))
     assert (await svc.has_permissions(need(["A"], True))).code == 404
     svc.get_user_permissions.side_effect = RuntimeError
     assert (await svc.has_permissions(need(["A"], True))).code == 500

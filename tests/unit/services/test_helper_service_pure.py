@@ -34,16 +34,6 @@ def test_get_file_id_from_url(helper, url, expected):
     assert helper.get_file_id_from_url(url) == expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "KNOWN BUG: for /folders/ URLs get_file_id_from_url only splits on '/', so the query "
-        "string stays attached ('FOLDER9?usp=sharing'). The 'Share' button always produces "
-        "that suffix, so the resulting id is invalid for the Drive API. (/file/d/ and id= "
-        "URLs are handled correctly.)"
-    ),
-)
 @pytest.mark.parametrize(
     "url",
     [
@@ -128,15 +118,6 @@ def test_get_file_type(helper, mime, expected):
     assert helper.get_file_type(mime) == expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "KNOWN BUG: get_file_type tests 'gdrive' before 'folder', and every Drive folder MIME "
-        "type contains 'vnd.google-apps', so a folder is classified 'gdrive' and 'folder' is "
-        "unreachable (dead branch)."
-    ),
-)
 def test_drive_folder_is_classified_as_folder(helper):
     assert helper.get_file_type("application/vnd.google-apps.folder") == "folder"
 
