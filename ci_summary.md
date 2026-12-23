@@ -21,7 +21,7 @@ and no tests**. The agreed plan:
 
 | Item | State |
 |---|---|
-| Tests | **1,704 passed, 0 expected failures**; run API files in parallel, one database per group |
+| Tests | **1,705 passed, 0 expected failures**; run API files in parallel, one database per group |
 | Coverage | **77 %** combined (unit + API); CI gate set to **70 %** in `.github/workflows/ci.yml` |
 | Lint | `ruff check src tests` passes (minimal ruleset in `ruff.toml`) |
 | CI workflow | `.github/workflows/ci.yml` runs on GitHub (first green run: `1bfb021`) |
